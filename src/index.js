@@ -51,7 +51,7 @@ export function childEnvironment() {
 // This adapter uses the host's provider catalog, wire protocol, history replay,
 // tool-call conversion, image projection, cancellation and attribution headers.
 export function createOpencodeGoAdapter(ctx, config = {}, sourceOverride, beforeAuth = async () => {}, getCatalog) {
-  const source = sourceOverride ?? new ApiKeySource({ ...config, credentials: ctx.get('credentials') });
+  const source = sourceOverride ?? new ApiKeySource({ ...config, getCredentials: () => ctx.get('credentials') });
   const native = withGoogleTransport(opencodeGoProvider(), opencodeProvider());
   const models = tagModels(supplementGoModels(native.getModels()), PROVIDER);
   const providerBase = {
@@ -123,7 +123,8 @@ export async function apply(ctx, config) {
   ctx.effect(() => () => bridge.dispose());
   await bridge.start();
 
-  const source = new ApiKeySource({ ...config, baseUrl, credentials: ctx.get('credentials') });
+  // The host credentials service can become active after this plugin starts.
+  const source = new ApiKeySource({ ...config, baseUrl, getCredentials: () => ctx.get('credentials') });
   const enabled = () => (typeof config.enabled?.get === 'function' ? config.enabled.get() : config.enabled) !== false;
   const baseline = tagModels(supplementGoModels(opencodeGoProvider().getModels()), PROVIDER);
   // Zen and Go share model ids; the Zen catalog only supplies metadata for ids
