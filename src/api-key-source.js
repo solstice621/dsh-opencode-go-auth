@@ -40,13 +40,13 @@ export async function readOpencodeAuthFile(path, read = readFile) {
  *
  * Order: a literal `apiKey` from plugin config, then the Harness credential
  * store (which also covers the inherited environment), then the raw process
- * environment, then the local OpenCode CLI login. `read()` is called per
- * operation, so rotating the stored key needs no restart.
+ * environment, then the local OpenCode CLI login. Resolve the service and
+ * key per operation so late activation and key rotation need no restart.
  */
 export class ApiKeySource {
-  constructor({ credentials, apiKey, apiKeyEnv = DEFAULT_API_KEY_ENV, baseUrl = DEFAULT_BASE_URL, env = process.env,
+  constructor({ credentials, getCredentials = () => credentials, apiKey, apiKeyEnv = DEFAULT_API_KEY_ENV, baseUrl = DEFAULT_BASE_URL, env = process.env,
     authFile, readAuthFile = readOpencodeAuthFile } = {}) {
-    this.credentials = credentials;
+    this.getCredentials = getCredentials;
     this.baseUrl = baseUrl;
     this.apiKey = apiKey;
     this.apiKeyEnv = apiKeyEnv;
@@ -62,8 +62,9 @@ export class ApiKeySource {
   async read() {
     if (typeof this.apiKey === 'string' && this.apiKey) return { key: this.apiKey, source: 'plugin-config' };
     const ref = this.ref();
-    if (ref && typeof this.credentials?.resolve === 'function') {
-      const hit = await this.credentials.resolve(ref);
+    const credentials = this.getCredentials();
+    if (ref && typeof credentials?.resolve === 'function') {
+      const hit = await credentials.resolve(ref);
       if (hit?.value) return { key: hit.value, source: hit.source ?? 'credentials' };
     }
     const inherited = this.env?.[this.apiKeyEnv];
@@ -83,30 +84,33 @@ export class ApiKeySource {
   /** Whether `login` can persist a key, and where the current one comes from. Never the value. */
   async describe() {
     const ref = this.ref();
-    const info = ref && typeof this.credentials?.describe === 'function' ? await this.credentials.describe(ref) : undefined;
+    const credentials = this.getCredentials();
+    const info = ref && typeof credentials?.describe === 'function' ? await credentials.describe(ref) : undefined;
     let resolved;
     try { resolved = await this.read(); } catch { resolved = undefined; }
     return {
       configured: Boolean(resolved),
       source: resolved?.source ?? null,
-      writable: Boolean(ref && (info ? info.writable : true) && typeof this.credentials?.set === 'function' && !this.apiKey),
+      writable: Boolean(ref && (info ? info.writable : true) && typeof credentials?.set === 'function' && !this.apiKey),
     };
   }
 
   async store(key) {
     if (typeof key !== 'string' || !key.trim()) throw new OpenCodeGoError('API key 不能为空。', 'OPENCODE_GO_KEY_INVALID');
     const ref = this.ref();
-    if (!ref || typeof this.credentials?.set !== 'function') {
+    const credentials = this.getCredentials();
+    if (!ref || typeof credentials?.set !== 'function') {
       throw new OpenCodeGoError('Harness 凭据服务不可用，无法保存 API key。请改用环境变量或 opencode auth.json。', 'OPENCODE_GO_CREDENTIALS_UNAVAILABLE');
     }
-    await this.credentials.set(ref, key.trim());
+    await credentials.set(ref, key.trim());
   }
 
   async clear() {
     const ref = this.ref();
-    if (!ref || typeof this.credentials?.unset !== 'function') {
+    const credentials = this.getCredentials();
+    if (!ref || typeof credentials?.unset !== 'function') {
       throw new OpenCodeGoError('Harness 凭据服务不可用，无法移除 API key。', 'OPENCODE_GO_CREDENTIALS_UNAVAILABLE');
     }
-    await this.credentials.unset(ref);
+    await credentials.unset(ref);
   }
 }

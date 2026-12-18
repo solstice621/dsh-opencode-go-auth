@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+
+- Sync context and output limits, input types, reasoning levels and base prices from the OpenCode Go chat catalog. This fixes one-token replies when new models such as DeepSeek V4.1 Flash Fast previously received a 16K context window.
+- Fill missing public metadata from Models.dev without sending credentials. Cache validated model parameters for offline startup and retain compatibility with older ID-only snapshots.
+- Resolve the Harness credential service at request time so saved Go credentials remain available when the service starts after the plugin.
+
 ## 0.2.3
 
 - Keep the Go quota button visible with composer themes that collapse built-in statistics. Declare the conversation dock and model selection client packages used by the control.

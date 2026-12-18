@@ -1,6 +1,6 @@
 {
   "name": "dsh-opencode-go-auth",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "OpenCode Go subscription auth for DeepSeek Harness Desktop, with native account and usage UI",
   "type": "module",
   "license": "MIT",
@@ -83,7 +83,8 @@
   "disclosure": {
     "cloud": true,
     "network": [
-      "https://opencode.ai"
+      "https://opencode.ai",
+      "https://models.dev"
     ],
     "offlineMode": false,
     "apiKeys": [
@@ -110,7 +111,8 @@
         "macOS scutil --proxy"
       ],
       "network": [
-        "OpenCode Go usage and model catalog reads on opencode.ai"
+        "OpenCode Go usage and model catalog reads on opencode.ai",
+        "Public Go model metadata fallback on models.dev without credentials"
       ]
     },
     "retention": "Session UI state; sanitized key-scoped model metadata and the last usage snapshot persisted locally until replaced or removed",

@@ -86,3 +86,25 @@ test('a missing credential service fails loudly instead of silently dropping the
   await assert.rejects(orphan.store(KEY), error => error.code === 'OPENCODE_GO_CREDENTIALS_UNAVAILABLE');
   await assert.rejects(orphan.clear(), error => error.code === 'OPENCODE_GO_CREDENTIALS_UNAVAILABLE');
 });
+
+test('uses the current credential service after late activation or replacement', async () => {
+  let active;
+  const keySource = source({ getCredentials: () => active });
+  await assert.rejects(keySource.read(), { code: 'OPENCODE_GO_AUTH_REQUIRED' });
+
+  const written = [];
+  active = {
+    resolve: async () => ({ value: KEY, source: 'file' }),
+    describe: async () => ({ configured: true, writable: true }),
+    set: async (ref, value) => written.push([ref, value]),
+    unset: async ref => written.push([ref]),
+  };
+  assert.deepEqual(await keySource.read(), { key: KEY, source: 'file' });
+  assert.deepEqual(await keySource.describe(), { configured: true, source: 'file', writable: true });
+  await keySource.store(OTHER);
+  await keySource.clear();
+  assert.deepEqual(written, [[DEFAULT_API_KEY_ENV, OTHER], [DEFAULT_API_KEY_ENV]]);
+
+  active = { resolve: async () => ({ value: OTHER, source: 'file' }) };
+  assert.deepEqual(await keySource.read(), { key: OTHER, source: 'file' });
+});

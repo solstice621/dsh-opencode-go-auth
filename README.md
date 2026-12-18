@@ -21,13 +21,13 @@
 | 隐藏 key | 录屏、演示或截图前隐藏 key 标签 |
 | 自动同步模型 | 启动时及默认每 6 小时读取官方公开目录，登录前也可刷新 |
 | 筛选模型 | 搜索并勾选会话中显示的模型，自动保存、即时生效，重启后保留 |
-| 补齐缺失模型 | 内置目录缺少的模型会从 Zen 目录借用元数据，或按保守设置补齐 |
+| 补齐缺失模型 | 官方目录优先，Models.dev、缓存和内置目录补充缺失信息 |
 | 原生对话能力 | 复用 Harness adapter 的流式输出、工具调用、历史 replay 和图片处理 |
 | 系统代理 | 新请求自动跟随当前 macOS HTTP/HTTPS 代理，正在进行的请求沿用原连接 |
 
 ## 兼容性与前提
 
-- `v0.2.3` 的目标环境为 macOS、DeepSeek Harness Desktop `0.2.2-rc.5` 和 pi-ai `1.3.0`。代理传输支持 Undici `8.11.2` 和 `8.12.3`。
+- `v0.2.4` 的目标环境为 macOS、DeepSeek Harness Desktop `0.2.2-rc.5` 和 pi-ai `1.3.0`。代理传输支持 Undici `8.11.2` 和 `8.12.3`。
 - 早期版本在 Harness `0.2.1-rc.3` 和 pi-ai `1.1.0` 上验证过授权、额度读取、桌面模型勾选及实际对话。
 - 另通过 Harness SDK `0.2.1-rc.5` + pi-ai `1.4.0` 的自动化检查：插件导入、缺失接口报错和原生适配器模型枚举；未发送模型请求。
 - 插件及 DSH SDK peer 的最低版本为 `0.2.2-rc.2`，使用宿主提供的 SDK。启动前检查原生适配器注册和认证 Fetch 接口，缺少接口会明确报错。以上是实测环境，其他版本仍需验证。
@@ -39,14 +39,14 @@
 
 ## 安装到桌面版
 
-以下安装固定版本 `v0.2.3`，包含代理热切换和会话输入框的 Go 额度控件。也可以从 [GitHub Release](https://github.com/solstice621/dsh-opencode-go-auth/releases/tag/v0.2.3) 下载同版本安装包。
+以下安装固定版本 `v0.2.4`，支持自动同步模型参数，修复部分新模型只输出一个 token 的问题。也可以从 [GitHub Release](https://github.com/solstice621/dsh-opencode-go-auth/releases/tag/v0.2.4) 下载同版本安装包。
 
 1. 取得 OpenCode Go API key（[opencode.ai/auth](https://opencode.ai/auth) → 订阅 Go / Go Plus → 复制 key）。
 2. 在 Harness 左侧打开「插件」→「添加插件」。
 3. 输入以下 GitHub 包地址：
 
    ```text
-   github:solstice621/dsh-opencode-go-auth#v0.2.3
+   github:solstice621/dsh-opencode-go-auth#v0.2.4
    ```
 
 4. 安装并启用插件，然后完全退出并重新打开 Harness。
@@ -99,7 +99,7 @@ OpenCode 登录条目优先读取 `opencode-go`，其次为 `opencode`，均要�
 
 官方 Go 模型目录是公开数据：模型发现无需 API key，登录前也可以刷新，目录请求不携带 key。移除授权后仍可保留公开目录；**额度读取与实际调用需要有效的 Go API key**。自定义接口继续按其授权要求读取并隔离缓存。
 
-读取失败时保留最近成功的目录，重启后可从缓存恢复。已有模型优先使用 SDK 元数据，缺失模型会尝试补齐；新协议或未知模型的完整支持仍可能需要升级插件和 Harness。
+读取失败时保留最近成功的目录，重启后可从缓存恢复。模型参数优先使用官方目录，缺失时查询 Models.dev 的 opencode-go 目录，再使用缓存和内置参数；新协议或未知模型的完整支持仍可能需要升级插件和 Harness。
 
 ### 后台定时刷新
 
@@ -171,7 +171,7 @@ Harness 运行且插件连接启用时，默认每 **5 分钟**读取额度，�
 
 ## 已知限制
 
-- 模型目录接口只返回模型 ID。已知模型沿用官方元数据；内置目录没有的模型会尝试从 Zen 目录借用（并把 baseUrl 换成 Go 路由），仍无法确定的按 chat/completions 与保守的上下文 / 费用设置补齐，可能与该模型的真实协议不符。
+- 仅在官方目录不可用或信息不完整时匿名访问 https://models.dev/api.json。缓存名称、上下文、输出限制、输入类型、推理能力、协议标识与基础价格。推理地址只取自本机 SDK。自定义目录不访问 Models.dev。
 - OpenCode 不通过 API key 暴露账号邮箱，也不区分 Go 与 Go Plus，因此页面只显示订阅可用状态与用量窗口。
 - 用量百分比由官方按各自窗口的额度计算，插件只做展示。
 - Keychain 形式、Windows 和 Linux 桌面环境尚未验证。
@@ -197,7 +197,7 @@ npm pack --ignore-scripts
 
 A native OpenCode Go / Go Plus subscription plugin for DeepSeek Harness Desktop. Save your API key in the Harness credential store, view usage windows, and refresh quota and model data in the background. The official model catalog is public; inference and usage reads require valid Go credentials.
 
-Install `github:solstice621/dsh-opencode-go-auth#v0.2.3` or the tarball from the matching GitHub release. On macOS, new requests pick up changes to the system HTTP/HTTPS proxy. Active streams finish on their original connection. The chat composer displays Go quota for the selected Go provider.
+Install `github:solstice621/dsh-opencode-go-auth#v0.2.4` or the tarball from the matching GitHub release. On macOS, new requests pick up changes to the system HTTP/HTTPS proxy. Active streams finish on their original connection. The chat composer displays Go quota for the selected Go provider.
 
 Search and check models in **Settings → OpenCode / Go → 模型显示**. Selection changes apply immediately and persist across restarts. Reset to defaults to include future models automatically. A custom selection or Select all requires selecting newly discovered models manually. The bundle and its DSH SDK peers require `>=0.2.2-rc.2` and use the host's adapter and authentication APIs.
 
