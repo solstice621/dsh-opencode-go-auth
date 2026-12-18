@@ -112,7 +112,7 @@ export async function requestJson(path, { baseUrl = DEFAULT_BASE_URL, apiKey, si
   try {
     response = await fetchImpl(url, {
       method: 'GET',
-      headers: { ...(!publicCatalog ? { authorization: `Bearer ${apiKey}` } : {}), accept: 'application/json', 'user-agent': 'dsh-opencode-go-auth/0.2.4' },
+      headers: { ...(!publicCatalog ? { authorization: `Bearer ${apiKey}` } : {}), accept: 'application/json', 'user-agent': 'dsh-opencode-go-auth/0.2.5' },
       signal: timer.signal,
       redirect: 'error',
     });

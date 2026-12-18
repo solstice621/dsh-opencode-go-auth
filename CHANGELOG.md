@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.5
 
 - Fix `INVALID_ATTACHMENT_REF` on DeepSeek Harness 0.3.0-rc.1 when sending an image or replaying one from conversation history (#9). Use the host's image budget defaults and retain the 0.2.x per-image limit.
 
