@@ -1,9 +1,18 @@
+import { clean, fetchCatalog, overlay } from './model-metadata.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import { fetchModelIds, OpenCodeGoError, keyFingerprint } from './opencode-api.js';
+import { OpenCodeGoError, keyFingerprint } from './opencode-api.js';
 import { mergeOpencodeModels } from './model-catalog.js';
+
+function snapshot(data) {
+  const models = cacheIds(data.models);
+  const metadata = Object.fromEntries(models.filter(id => Object.hasOwn(data.metadata ?? {}, id))
+    .map(id => [id, clean(data.metadata[id])])
+    .filter(([, fields]) => Object.keys(fields).length));
+  return Object.keys(metadata).length ? { models, metadata } : { models };
+}
 
 const safeCode = error => (error instanceof OpenCodeGoError ? error.code : 'OPENCODE_GO_MODEL_SYNC_FAILED');
 const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_.:-]{1,128}$/.test(value);
@@ -28,9 +37,9 @@ export function modelCacheStore(path) {
         if (Buffer.byteLength(raw) > 1048576) return null;
         const data = JSON.parse(raw);
         if (!Number.isFinite(data.fetchedAt) || data.fetchedAt <= 0) return null;
-        if (data.version === 2 && data.scope === 'public') return { version: 2, scope: 'public', fetchedAt: data.fetchedAt, models: cacheIds(data.models) };
+        if (data.version === 2 && data.scope === 'public') return { version: 2, scope: 'public', fetchedAt: data.fetchedAt, ...snapshot(data) };
         if (data.version !== 1 || !/^[a-f0-9]{64}$/.test(data.keyHash)) return null;
-        return { version: 1, keyHash: data.keyHash, fetchedAt: data.fetchedAt, models: cacheIds(data.models) };
+        return { version: 1, keyHash: data.keyHash, fetchedAt: data.fetchedAt, ...snapshot(data) };
       } catch { return null; }
     },
     async write(value) {
@@ -48,7 +57,7 @@ export function modelCacheStore(path) {
  * by the API key's fingerprint and never reuse another key's snapshot.
  */
 export class ModelSync {
-  constructor({ source, baseline, fallbackCatalog = [], provider, enabled = () => true, beforeAuth = async () => {}, fetchIds = fetchModelIds,
+  constructor({ source, baseline, fallbackCatalog = [], provider, enabled = () => true, beforeAuth = async () => {}, fetchIds = fetchCatalog,
     intervalMinutes = 360, publicCatalog = false, store, onUpdate = () => {}, now = Date.now,
     schedule = callback => setInterval(callback, 60000), unschedule = clearInterval } = {}) {
     Object.assign(this, { source, baseline, fallbackCatalog, provider, enabled, beforeAuth, fetchIds, intervalMinutes, publicCatalog, onUpdate, now, schedule, unschedule });
@@ -78,10 +87,10 @@ export class ModelSync {
     return true;
   }
 
-  publish(ids, origin) {
+  publish(ids, origin, metadata = {}) {
     if (this.disposed) return;
-    this.discovered = ids; this.origin = origin;
-    const models = ids.length ? mergeOpencodeModels(this.baseline, ids, { provider: this.provider, fallbackCatalog: this.fallbackCatalog }) : this.baseline;
+    this.metadata = metadata; this.discovered = ids; this.origin = origin;
+    const models = ids.length ? mergeOpencodeModels(this.baseline, ids, { provider: this.provider, fallbackCatalog: this.fallbackCatalog, metadata }) : this.baseline;
     if (JSON.stringify(models) === JSON.stringify(this.models)) return;
     this.models = models; this.onUpdate();
   }
@@ -97,7 +106,7 @@ export class ModelSync {
       // a matching key, and neither kind may be future-dated.
       const matches = this.publicCatalog ? cached?.version === 2 && cached.scope === 'public' : cached?.version !== 2 && cached?.keyHash === this.key;
       if (!this.disposed && cached && matches && cached.fetchedAt <= this.now() + 300000 && cached.fetchedAt > (this.lastSyncAt ?? 0)) {
-        this.lastSyncAt = cached.fetchedAt; this.publish(cached.models, 'cache');
+        this.lastSyncAt = cached.fetchedAt; this.publish(cached.models, 'cache', cached.metadata);
       }
     } catch (error) { this.error = safeCode(error); }
     if (this.disposed) return;
@@ -136,7 +145,7 @@ export class ModelSync {
       this.lastAttemptAt = this.now();
       await this.beforeAuth();
       if (this.disposed) throw new OpenCodeGoError('插件已停用。', 'OPENCODE_GO_CANCELLED');
-      const ids = await this.fetchIds({ baseUrl: this.source.baseUrl, apiKey: before.key, signal: this.abort.signal });
+      const result = await this.fetchIds({ baseUrl: this.source.baseUrl, apiKey: before.key, signal: this.abort.signal });
       const after = await this.catalogAuth();
       if (this.disposed) throw new OpenCodeGoError('插件已停用。', 'OPENCODE_GO_CANCELLED');
       if (!this.publicCatalog && keyFingerprint(after.key) !== key) {
@@ -144,8 +153,12 @@ export class ModelSync {
         throw new OpenCodeGoError('API key 已变化，请重新同步。', 'OPENCODE_GO_KEY_CHANGED');
       }
       this.lastSyncAt = this.now(); this.error = undefined;
-      this.publish(ids, 'opencode');
-      try { await this.store.write({ ...(this.publicCatalog ? { version: 2, scope: 'public' } : { version: 1, keyHash: key }), fetchedAt: this.lastSyncAt, models: ids }); this.cacheSaved = true; }
+      const ids = result.source === 'models.dev' && this.discovered.length
+        ? this.discovered : (Array.isArray(result) ? result : result.ids);
+      const metadata = Object.fromEntries(ids.map(id => [id, clean(overlay(
+        this.metadata?.[id], result.metadata?.[id]))]));
+      this.publish(ids, result.source ?? 'opencode', metadata);
+      try { await this.store.write({ ...(this.publicCatalog ? { version: 2, scope: 'public' } : { version: 1, keyHash: key }), fetchedAt: this.lastSyncAt, ...snapshot({ models: ids, metadata }) }); this.cacheSaved = true; }
       catch { this.cacheSaved = false; }
     } catch (error) {
       if (error instanceof OpenCodeGoError && error.code === 'OPENCODE_GO_AUTH_REQUIRED') this.observeKey(undefined);

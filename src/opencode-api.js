@@ -63,7 +63,7 @@ export function normalizeUsage(payload) {
   return windows;
 }
 
-/** The catalog endpoint returns ids only; names and limits stay with the bundled provider. */
+/** Validate IDs from either legacy strings or full model records. */
 export function normalizeModelIds(payload) {
   const rows = payload?.data;
   if (!Array.isArray(rows) || rows.length > 1000) throw new OpenCodeGoError('OpenCode Go 返回了无法识别的模型目录。', 'OPENCODE_GO_PROTOCOL_ERROR');

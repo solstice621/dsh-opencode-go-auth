@@ -1,3 +1,4 @@
+import { fetchCatalog } from './model-metadata.js';
 import Schema from '@deepseek-ai/schemastery';
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai';
 import { LlmError, resolveRetryPolicy, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm';
@@ -12,7 +13,7 @@ import { ModelSync, modelCacheStore } from './model-sync.js';
 import { quotaCacheFile, quotaCacheStore } from './quota-cache.js';
 import { QuotaSync } from './quota-sync.js';
 import { tagModels, supplementGoModels } from './model-catalog.js';
-import { DEFAULT_BASE_URL, fetchModelIds, fetchUsage, isPublicModelCatalog } from './opencode-api.js';
+import { DEFAULT_BASE_URL, fetchUsage, isPublicModelCatalog } from './opencode-api.js';
 import { withModelSelection } from './model-selection.js';
 import { withGoogleTransport } from './go-provider.js';
 import { assertHostCapabilities } from './host-capabilities.js';
@@ -135,7 +136,7 @@ export async function apply(ctx, config) {
   const modelSync = new ModelSync({
     source, enabled, baseline, fallbackCatalog, provider: PROVIDER,
     publicCatalog: isPublicModelCatalog(baseUrl),
-    fetchIds: options => bridge.run(signal => fetchModelIds({ ...options, timeoutMs, signal }), options.signal),
+    fetchIds: options => bridge.run(signal => fetchCatalog({ ...options, timeoutMs, signal }), options.signal),
     intervalMinutes: config.modelRefreshMinutes ?? 360,
     ...(config.modelCachePath ? { store: modelCacheStore(config.modelCachePath) } : {}),
     onUpdate: () => registration?.replace?.([PROVIDER]),

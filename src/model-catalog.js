@@ -1,14 +1,4 @@
-/**
- * The bundled pi-ai catalog carries names, limits, prices and the wire
- * protocol; the OpenCode Go catalog endpoint carries ids only. Metadata is
- * resolved in three steps, from most to least trustworthy:
- *
- *   1. the bundled Go catalog, for ids it already knows;
- *   2. the bundled Zen catalog, for ids the Go catalog is missing, because Zen
- *      and Go share model ids and differ only in the API root;
- *   3. a conservative template, because neither token limits nor the protocol
- *      can be inferred from an id alone.
- */
+import { applyMetadata } from './model-metadata.js';
 
 const PROTOCOL_ORDER = ['openai-completions', 'openai-responses', 'anthropic-messages', 'google-generative-ai'];
 
@@ -67,7 +57,7 @@ function borrowed(baseline, entry, provider) {
   return model;
 }
 
-export function mergeOpencodeModels(baseline, discoveredIds, { provider, fallbackCatalog = [] } = {}) {
+export function mergeOpencodeModels(baseline, discoveredIds, { provider, fallbackCatalog = [], metadata = {} } = {}) {
   if (!Array.isArray(discoveredIds) || !discoveredIds.length) return baseline;
   if (!baseline.length) return baseline;
   const known = new Map(baseline.map(model => [model.id, model]));
@@ -75,10 +65,13 @@ export function mergeOpencodeModels(baseline, discoveredIds, { provider, fallbac
   const models = [];
   for (const id of discoveredIds) {
     const existing = known.get(id);
-    if (existing) { models.push(existing); continue; }
+
     const sibling = fallback.get(id);
     const adopted = sibling ? borrowed(baseline, sibling, provider) : undefined;
-    models.push(adopted ?? conservative(baseline, id, provider));
+    // Fast variants share their family's wire format (including reasoning replay).
+    const family = id.endsWith('-fast') && known.get(id.slice(0, -5));
+    const base = existing ?? adopted ?? (family ? { ...structuredClone(family), id, name: id } : conservative(baseline, id, provider));
+    models.push(Object.hasOwn(metadata, id) ? applyMetadata(base, metadata[id], baseline) : base);
   }
   const remote = new Set(discoveredIds);
   // Keep previously working models so an existing selection never disappears.
