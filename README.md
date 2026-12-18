@@ -28,6 +28,7 @@
 ## 兼容性与前提
 
 - `v0.2.4` 的目标环境为 macOS、DeepSeek Harness Desktop `0.2.2-rc.5` 和 pi-ai `1.3.0`。代理传输支持 Undici `8.11.2` 和 `8.12.3`。
+- 主分支已修复 Harness `0.3.0-rc.1` 在发送图片或回放含图历史时出现的 `INVALID_ATTACHMENT_REF`（[#9](https://github.com/solstice621/dsh-opencode-go-auth/issues/9)）。当前发布的 `v0.2.4` 尚未包含此修复。
 - 早期版本在 Harness `0.2.1-rc.3` 和 pi-ai `1.1.0` 上验证过授权、额度读取、桌面模型勾选及实际对话。
 - 另通过 Harness SDK `0.2.1-rc.5` + pi-ai `1.4.0` 的自动化检查：插件导入、缺失接口报错和原生适配器模型枚举；未发送模型请求。
 - 插件及 DSH SDK peer 的最低版本为 `0.2.2-rc.2`，使用宿主提供的 SDK。启动前检查原生适配器注册和认证 Fetch 接口，缺少接口会明确报错。以上是实测环境，其他版本仍需验证。
@@ -185,6 +186,8 @@ npm pack --ignore-scripts
 ```
 
 `npm test` 包含本地代理切换、并发流和恢复测试。CI 从打包后的 `.tgz` 运行同一套测试，覆盖 Undici 8.11.2 和 8.12.3。
+
+CI 还会按[测试工作流](.github/workflows/test-package.yml)安装对应版本的宿主依赖，运行 `npm run test:images`。该测试使用 Harness SDK `0.2.2-rc.5` 和 `0.3.0-rc.1` 的原生适配器及本地附件服务，覆盖新图片、含图历史和纯文本请求，在读取凭据时停止，无需 API key。
 
 历史验证记录（插件 `0.2.2-local.6`，macOS + Harness `0.2.1-rc.3` + pi-ai `1.1.0`）：
 

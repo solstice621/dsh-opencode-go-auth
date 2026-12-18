@@ -40,6 +40,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.js",
+    "test:images": "node --test test/image-request.integration.js",
     "test:proxy": "node --test test/system-proxy.test.js test/proxy-transport.test.js"
   },
   "engines": {

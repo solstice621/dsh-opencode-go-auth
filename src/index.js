@@ -85,9 +85,14 @@ export function createOpencodeGoAdapter(ctx, config = {}, sourceOverride, before
       piProvider: provider,
       transport: 'sse',
       streamIdleTimeoutMs: 300000,
+      // PiAiAdapter takes a resolved profile, so Harness does not fill in
+      // its defaults. 0.3 divides the base64 budget by requestImageBudgetCount.
       maxRequestImageBytes: 20971520,
+      maxRequestImages: 50,
+      imageOffloadCountQuantum: 10,
+      requestImageBudgetCount: 20,
       requestImagePixelBudget: 4194304,
-      requestImageMaxBytes: 1048576,
+      requestImageMaxBytes: 1048576, // 0.2.x reads this directly. 0.3 uses model limits by default.
       retryPolicy: resolveRetryPolicy({ mode: 'normal', maxRetries: 2 }, name),
       configuredMaxTokens: new Map(),
       modelErrors: new Map(),

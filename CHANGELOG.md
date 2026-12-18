@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix `INVALID_ATTACHMENT_REF` on DeepSeek Harness 0.3.0-rc.1 when sending an image or replaying one from conversation history (#9). Use the host's image budget defaults and retain the 0.2.x per-image limit.
+
 ## 0.2.4
 
 - Sync context and output limits, input types, reasoning levels and base prices from the OpenCode Go chat catalog. This fixes one-token replies when new models such as DeepSeek V4.1 Flash Fast previously received a 16K context window.
